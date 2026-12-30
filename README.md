@@ -10,6 +10,8 @@
 
 **최종 대시보드 배포 링크:** [여기를 클릭해서 대시보드 확인하기](https://hwamini-project2-yyayszvvsxwtuqxa63zuoy.streamlit.app/)
 
+배포 대시보드는 기본적으로 SQLite에서 2026년 7월 15일 분석 결과를 읽습니다. 외부 DB 계정이나 Secrets 없이 실행할 수 있습니다.
+
 ---
 
 ## 2. 대시보드 스크린샷 
@@ -32,7 +34,16 @@
 ---
 
 ## 3. 실행 순서
-본 프로젝트는 수집과 조회가 분리되어 있습니다. 아래 순서대로 명령어를 입력하여 파이프라인을 가동할 수 있습니다.
+복구된 분석 결과를 보려면 아래 명령으로 대시보드를 실행합니다.
+
+```bash
+pip install -r requirements.txt
+streamlit run app/main.py
+```
+
+SQLite는 [저장된 상위 10개 행정동 표](dashboard_02_tab1_market_table.png)에서 확인한 수치를 [SQL 파일](db/recovered_kpi.sql)로 불러옵니다. 생활인구, 거주인구, 카페 수를 옮겼고 나머지 지표는 기존 마트의 산식으로 다시 계산합니다. 화면에 공개된 소수점 자릿수만 보존되어 있습니다. 시간대별 결과는 [반포본동 차트 이미지](dashboard_04_tab3_hourly_trend.png)가 남아 있으며, 전체 행정동의 원본 행과 시간대별 수치는 이 복구본에 포함되어 있지 않습니다.
+
+아래 단계는 원본 파일과 API 키를 확보해 MariaDB 수집 파이프라인을 실행할 때 사용합니다.
 
 ## Step 0. 환경 설정
 `project/` 최상위 경로에 `.env` 파일을 생성하고 아래 정보를 입력합니다.
@@ -94,16 +105,17 @@ python -m collector.build_mart
 ```
 
 ## Step 4. 대시보드 실행
-모든 데이터 준비가 완료되면 프레젠테이션 계층인 대시보드를 구동합니다.
+MariaDB에 적재한 결과를 보려면 `.env`에 `DASHBOARD_DATA_SOURCE=mysql`을 추가한 뒤 대시보드를 구동합니다.
 ```bash
 streamlit run app/main.py
 ```
 
 ### Streamlit Community Cloud 배포
 
-메인 파일을 `app/main.py`로 지정합니다. 앱의 **Settings → Secrets**에 다음 값을 TOML 최상위 항목으로 설정합니다.
+메인 파일을 `app/main.py`로 지정합니다. SQLite 복구본은 추가 설정 없이 사용할 수 있습니다. MariaDB 모드가 필요할 때는 앱의 **Settings → Secrets**에 다음 값을 TOML 최상위 항목으로 설정합니다.
 
 ```toml
+DASHBOARD_DATA_SOURCE = "mysql"
 DB_HOST = "Streamlit Cloud에서 접속 가능한 DB 호스트"
 DB_PORT = 3306
 DB_USER = "대시보드 조회 전용 계정"
