@@ -4,7 +4,13 @@ from pathlib import Path
 import streamlit as st
 
 from charts import draw_horizontal_bar, draw_line_chart
-from repository import DashboardDataError, get_blueocean_kpi, get_hourly_pattern, get_recovered_kpi
+from repository import (
+    DashboardDataError,
+    get_blueocean_kpi,
+    get_hourly_pattern,
+    get_recovered_hourly_pattern,
+    get_recovered_kpi,
+)
 
 st.set_page_config(page_title="2030 카페 상권 분석", layout="wide")
 
@@ -130,24 +136,22 @@ with tab2:
 with tab3:
     st.subheader(f"[{target_region}] 24시간 시간대별 유동인구 추이")
     st.caption("차트 설명: 해당 상권의 시간에 따른 유동인구 변동 흐름을 보여주는 선 그래프입니다. 피크 타임에 맞춘 인력 배치 전략 수립에 활용할 수 있습니다.")
-    
     if use_sqlite:
-        if target_region == "반포본동":
-            st.caption("기존 보고서에 공개된 반포본동 차트입니다.")
-            st.image(str(PROJECT_ROOT / "dashboard_04_tab3_hourly_trend.png"), width="stretch")
+        st.caption("출처: 서울특별시·KT, 서울시 통신데이터")
+
+    try:
+        if use_sqlite:
+            df_hourly = get_recovered_hourly_pattern(target_region)
         else:
-            st.info("이 행정동의 시간대별 수치는 확보되지 않았습니다. 저장된 차트는 반포본동을 선택하면 볼 수 있습니다.")
-    else:
-        try:
             df_hourly = get_hourly_pattern(selected_kpi["region_code"])
-        except DashboardDataError:
-            st.warning("시간대별 유동인구를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")
+    except DashboardDataError:
+        st.warning("시간대별 유동인구를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")
+    else:
+        if df_hourly.empty:
+            st.warning("해당 지역의 시간대별 데이터가 존재하지 않습니다.")
         else:
-            if df_hourly.empty:
-                st.warning("해당 지역의 시간대별 데이터가 존재하지 않습니다.")
-            else:
-                fig_line = draw_line_chart(df_hourly, target_region)
-                st.plotly_chart(fig_line, width="stretch")
+            fig_line = draw_line_chart(df_hourly, target_region)
+            st.plotly_chart(fig_line, width="stretch")
 
 st.markdown("---")
 
