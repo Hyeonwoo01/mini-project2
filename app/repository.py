@@ -1,5 +1,8 @@
 import logging
 import os
+import sqlite3
+from contextlib import closing
+from pathlib import Path
 
 import pandas as pd
 import pymysql
@@ -12,6 +15,41 @@ logger = logging.getLogger(__name__)
 
 class DashboardDataError(Exception):
     """A database configuration or query error with a public-safe message."""
+
+
+def read_recovered_data(query, params=None):
+    sql_path = Path(__file__).resolve().parent.parent / "db" / "recovered_kpi.sql"
+    try:
+        with closing(sqlite3.connect(":memory:")) as connection:
+            connection.executescript(sql_path.read_text(encoding="utf-8"))
+            return pd.read_sql_query(query, connection, params=params)
+    except (OSError, sqlite3.Error, pd.errors.DatabaseError):
+        logger.warning("Could not load the bundled SQLite dashboard data.")
+        raise DashboardDataError("복구된 분석 데이터를 불러오지 못했습니다.") from None
+
+
+@st.cache_data(show_spinner=False)
+def get_recovered_kpi():
+    return read_recovered_data("""
+        SELECT dong_name, living_pop_2030, resident_pop_2030,
+               living_pop_2030 / resident_pop_2030 AS activity_ratio,
+               cafe_count,
+               living_pop_2030 / cafe_count AS pop_per_cafe,
+               (living_pop_2030 / resident_pop_2030)
+                   * (living_pop_2030 / cafe_count) AS blue_ocean_score
+        FROM recovered_kpi
+        ORDER BY blue_ocean_score DESC
+    """)
+
+
+@st.cache_data(show_spinner=False)
+def get_recovered_hourly_pattern(dong_name):
+    return read_recovered_data("""
+        SELECT time_hour, avg_pop_2030
+        FROM recovered_hourly_pattern
+        WHERE dong_name = ?
+        ORDER BY time_hour
+    """, (dong_name,))
 
 
 def read_mart(query, params=None):

@@ -10,6 +10,8 @@
 
 **최종 대시보드 배포 링크:** [여기를 클릭해서 대시보드 확인하기](https://hwamini-project2-yyayszvvsxwtuqxa63zuoy.streamlit.app/)
 
+배포 대시보드는 기본적으로 SQLite에서 2026년 7월 15일 분석 결과를 읽습니다. 외부 DB 계정이나 Secrets 없이 실행할 수 있습니다.
+
 ---
 
 ## 2. 대시보드 스크린샷 
@@ -32,7 +34,20 @@
 ---
 
 ## 3. 실행 순서
-본 프로젝트는 수집과 조회가 분리되어 있습니다. 아래 순서대로 명령어를 입력하여 파이프라인을 가동할 수 있습니다.
+복구된 분석 결과를 보려면 아래 명령으로 대시보드를 실행합니다.
+
+```bash
+pip install -r requirements.txt
+streamlit run app/main.py
+```
+
+SQLite는 [저장된 상위 10개 행정동 표](dashboard_02_tab1_market_table.png)에서 확인한 생활인구, 거주인구, 카페 수를 [SQL 파일](db/recovered_kpi.sql)로 불러옵니다. 활동 배율, 점포당 잠재고객, 블루오션 지수는 기존 마트의 산식으로 다시 계산합니다.
+
+시간대별 차트에는 서울 생활인구 파일의 2026년 7월 15일 자료를 사용했습니다. 원본에서 424개 행정동의 24시간 자료를 확인했으며, 20~39세 남녀 8개 연령 구간을 합산했습니다. 각 동의 24시간 합계가 기존 표의 생활인구와 정확히 일치하는지 확인하고, 상위 10개 동의 시간대별 집계값 240건을 담았습니다. 전체 행정동의 거주인구와 카페 점포 데이터는 이 복구본에 포함되어 있지 않습니다. [서울 열린데이터광장 – 행정동 단위 서울 생활인구(내국인)](https://data.seoul.go.kr/dataList/OA-14991/S/1/datasetView.do)
+
+출처: 서울특별시·KT, 서울시 통신데이터
+
+아래 단계는 원본 파일과 API 키를 확보해 MariaDB 수집 파이프라인을 실행할 때 사용합니다.
 
 ## Step 0. 환경 설정
 `project/` 최상위 경로에 `.env` 파일을 생성하고 아래 정보를 입력합니다.
@@ -94,16 +109,17 @@ python -m collector.build_mart
 ```
 
 ## Step 4. 대시보드 실행
-모든 데이터 준비가 완료되면 프레젠테이션 계층인 대시보드를 구동합니다.
+MariaDB에 적재한 결과를 보려면 `.env`에 `DASHBOARD_DATA_SOURCE=mysql`을 추가한 뒤 대시보드를 구동합니다.
 ```bash
 streamlit run app/main.py
 ```
 
 ### Streamlit Community Cloud 배포
 
-메인 파일을 `app/main.py`로 지정합니다. 앱의 **Settings → Secrets**에 다음 값을 TOML 최상위 항목으로 설정합니다.
+메인 파일을 `app/main.py`로 지정합니다. SQLite 복구본은 추가 설정 없이 사용할 수 있습니다. MariaDB 모드가 필요할 때는 앱의 **Settings → Secrets**에 다음 값을 TOML 최상위 항목으로 설정합니다.
 
 ```toml
+DASHBOARD_DATA_SOURCE = "mysql"
 DB_HOST = "Streamlit Cloud에서 접속 가능한 DB 호스트"
 DB_PORT = 3306
 DB_USER = "대시보드 조회 전용 계정"

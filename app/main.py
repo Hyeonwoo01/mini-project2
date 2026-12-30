@@ -1,19 +1,27 @@
+import os
 from pathlib import Path
 
 import streamlit as st
 
 from charts import draw_horizontal_bar, draw_line_chart
-from repository import DashboardDataError, get_blueocean_kpi, get_hourly_pattern
+from repository import (
+    DashboardDataError,
+    get_blueocean_kpi,
+    get_hourly_pattern,
+    get_recovered_hourly_pattern,
+    get_recovered_kpi,
+)
 
 st.set_page_config(page_title="2030 카페 상권 분석", layout="wide")
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 def show_saved_results(reason):
     st.title("2030 카페 상권 분석")
     st.warning(f"{reason} 아래는 2026년 7월 15일 기준 분석 결과를 저장한 화면입니다.")
-    st.button("다시 불러오기", on_click=get_blueocean_kpi.clear)
+    st.button("다시 불러오기", on_click=load_kpi.clear)
 
-    root = Path(__file__).resolve().parent.parent
     tabs = st.tabs(["핵심 지표", "전체 시장", "상권별 격차", "시간대별 추이"])
     screenshots = [
         "dashboard_01_main_kpi.png",
@@ -23,12 +31,15 @@ def show_saved_results(reason):
     ]
     for tab, screenshot in zip(tabs, screenshots):
         with tab:
-            st.image(str(root / screenshot), width="stretch")
+            st.image(str(PROJECT_ROOT / screenshot), width="stretch")
     st.stop()
 
 
+use_sqlite = os.getenv("DASHBOARD_DATA_SOURCE") != "mysql"
+load_kpi = get_recovered_kpi if use_sqlite else get_blueocean_kpi
+
 try:
-    df_kpi = get_blueocean_kpi()
+    df_kpi = load_kpi()
 except DashboardDataError as exc:
     show_saved_results(str(exc))
 
@@ -49,7 +60,7 @@ with st.sidebar:
     st.download_button(
         label="Top 10 상권 데이터 다운로드",
         data=csv,
-        file_name='top10_cafe_kpi.csv',
+        file_name="top10_cafe_kpi_2026-07-15_recovered.csv" if use_sqlite else "top10_cafe_kpi.csv",
         mime='text/csv',
     )
 
@@ -58,6 +69,11 @@ top3_dongs = df_valid_kpi.sort_values(by='blue_ocean_score', ascending=False).he
 dynamic_title = f"{'·'.join(top3_dongs)}, 2030 타겟 카페 창업 최적 입지로 도출되었습니다"
 
 st.title(dynamic_title)
+if use_sqlite:
+    st.info(
+        "2026년 7월 15일 분석 화면에서 확인한 상위 10개 행정동의 기록입니다. "
+        "표에 공개된 수치로 활동 배율, 점포당 잠재고객, 블루오션 지수를 다시 계산했습니다."
+    )
 st.markdown("거주 인구 대비 유동 인구가 풍부하고 경쟁 점포가 적은 블루오션 상권 분석 결과입니다.")
 st.info(" **안내:** 데이터 표 상위권인 일부 상권(예: 반포본동 등)은 대규모 재건축 및 이주로 인한 통계적 이상치(거주인구 및 상가 수 급감)로 인하여, 최종 추천 입지 순위에서는 제외되었습니다.")
 
@@ -76,7 +92,7 @@ c1.metric(
     delta=f"{(selected_kpi['blue_ocean_score'] - avg_blue_ocean):+,.1f}점 (Top 10 평균 대비)"
 )
 c2.metric(
-    label="2030 일평균 유동인구", 
+    label="2030 생활인구 합계" if use_sqlite else "2030 일평균 유동인구",
     value=f"{int(selected_kpi['living_pop_2030']):,}명",
     delta=f"{(selected_kpi['living_pop_2030'] - avg_living_pop):+,.0f}명 (Top 10 평균 대비)"
 )
@@ -120,10 +136,14 @@ with tab2:
 with tab3:
     st.subheader(f"[{target_region}] 24시간 시간대별 유동인구 추이")
     st.caption("차트 설명: 해당 상권의 시간에 따른 유동인구 변동 흐름을 보여주는 선 그래프입니다. 피크 타임에 맞춘 인력 배치 전략 수립에 활용할 수 있습니다.")
-    
-    target_code = selected_kpi['region_code']
+    if use_sqlite:
+        st.caption("출처: 서울특별시·KT, 서울시 통신데이터")
+
     try:
-        df_hourly = get_hourly_pattern(target_code)
+        if use_sqlite:
+            df_hourly = get_recovered_hourly_pattern(target_region)
+        else:
+            df_hourly = get_hourly_pattern(selected_kpi["region_code"])
     except DashboardDataError:
         st.warning("시간대별 유동인구를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")
     else:
