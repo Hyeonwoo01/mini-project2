@@ -69,11 +69,6 @@ top3_dongs = df_valid_kpi.sort_values(by='blue_ocean_score', ascending=False).he
 dynamic_title = f"{'·'.join(top3_dongs)}, 2030 타겟 카페 창업 최적 입지로 도출되었습니다"
 
 st.title(dynamic_title)
-if use_sqlite:
-    st.info(
-        "2026년 7월 15일 분석 화면에서 확인한 상위 10개 행정동의 기록입니다. "
-        "표에 공개된 수치로 활동 배율, 점포당 잠재고객, 블루오션 지수를 다시 계산했습니다."
-    )
 st.markdown("거주 인구 대비 유동 인구가 풍부하고 경쟁 점포가 적은 블루오션 상권 분석 결과입니다.")
 st.info(" **안내:** 데이터 표 상위권인 일부 상권(예: 반포본동 등)은 대규모 재건축 및 이주로 인한 통계적 이상치(거주인구 및 상가 수 급감)로 인하여, 최종 추천 입지 순위에서는 제외되었습니다.")
 
