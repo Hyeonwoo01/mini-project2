@@ -4,7 +4,7 @@ from pathlib import Path
 import streamlit as st
 
 from charts import draw_horizontal_bar, draw_line_chart
-from repository import (
+from dashboard_repository import (
     DashboardDataError,
     get_blueocean_kpi,
     get_hourly_pattern,
