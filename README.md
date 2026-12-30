@@ -98,3 +98,19 @@ python -m collector.build_mart
 ```bash
 streamlit run app/main.py
 ```
+
+### Streamlit Community Cloud 배포
+
+메인 파일을 `app/main.py`로 지정합니다. 앱의 **Settings → Secrets**에 다음 값을 TOML 최상위 항목으로 설정합니다.
+
+```toml
+DB_HOST = "Streamlit Cloud에서 접속 가능한 DB 호스트"
+DB_PORT = 3306
+DB_USER = "대시보드 조회 전용 계정"
+DB_PASSWORD = "DB 계정 비밀번호"
+DB_NAME = "project_db"
+```
+
+`localhost`와 `127.0.0.1`은 Cloud 앱 서버 자체를 가리킵니다. 연결 시간 초과가 지속되면 DB 서버가 실행 중인지, 호스트와 포트가 맞는지, DB 방화벽이 Streamlit Cloud의 접속을 허용하는지 확인합니다. DB에 위의 마트 구축 단계까지 완료해야 대시보드에 분석 결과가 표시됩니다.
+
+DB에 접속할 수 없거나 마트가 비어 있으면 저장소에 포함된 기존 분석 화면을 표시합니다. 연결을 복구한 뒤 **다시 불러오기**를 누르면 DB에서 데이터를 다시 조회합니다.

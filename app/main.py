@@ -1,11 +1,39 @@
+from pathlib import Path
+
 import streamlit as st
-import pandas as pd
-from repository import get_blueocean_kpi, get_hourly_pattern
+
 from charts import draw_horizontal_bar, draw_line_chart
+from repository import DashboardDataError, get_blueocean_kpi, get_hourly_pattern
 
 st.set_page_config(page_title="2030 카페 상권 분석", layout="wide")
 
-df_kpi = get_blueocean_kpi()
+
+def show_saved_results(reason):
+    st.title("2030 카페 상권 분석")
+    st.warning(f"{reason} 아래는 2026년 7월 15일 기준 분석 결과를 저장한 화면입니다.")
+    st.button("다시 불러오기", on_click=get_blueocean_kpi.clear)
+
+    root = Path(__file__).resolve().parent.parent
+    tabs = st.tabs(["핵심 지표", "전체 시장", "상권별 격차", "시간대별 추이"])
+    screenshots = [
+        "dashboard_01_main_kpi.png",
+        "dashboard_02_tab1_market_table.png",
+        "dashboard_03_tab2_blueocean_chart.png",
+        "dashboard_04_tab3_hourly_trend.png",
+    ]
+    for tab, screenshot in zip(tabs, screenshots):
+        with tab:
+            st.image(str(root / screenshot), width="stretch")
+    st.stop()
+
+
+try:
+    df_kpi = get_blueocean_kpi()
+except DashboardDataError as exc:
+    show_saved_results(str(exc))
+
+if df_kpi.empty:
+    show_saved_results("데이터베이스에 분석 결과가 아직 없습니다.")
 df_kpi_top10 = df_kpi.sort_values(by='blue_ocean_score', ascending=False).head(10)
 df_kpi_top10.index = range(1, len(df_kpi_top10) + 1)
 
@@ -80,30 +108,30 @@ with tab1:
         'cafe_count': '경쟁 카페 수(개)'
     })
     
-    st.dataframe(display_df, use_container_width=True)
+    st.dataframe(display_df, width="stretch")
 
 with tab2:
     st.subheader("상권별 블루오션 지수 격차 (Top 10)")
     st.caption("차트 설명: 유동인구(수요) 대비 경쟁 카페 수(공급)를 교차 연산한 '블루오션 지수'를 비교한 정렬형 가로 막대 차트입니다.")
     
-    if not df_kpi_top10.empty:
-        fig_bar = draw_horizontal_bar(df_kpi_top10)
-        st.plotly_chart(fig_bar, use_container_width=True)
-    else:
-        st.info("현재 분석 가능한 상권 데이터가 부족합니다. 파이프라인 수집 상태를 확인해주세요.")
+    fig_bar = draw_horizontal_bar(df_kpi_top10)
+    st.plotly_chart(fig_bar, width="stretch")
 
 with tab3:
     st.subheader(f"[{target_region}] 24시간 시간대별 유동인구 추이")
     st.caption("차트 설명: 해당 상권의 시간에 따른 유동인구 변동 흐름을 보여주는 선 그래프입니다. 피크 타임에 맞춘 인력 배치 전략 수립에 활용할 수 있습니다.")
     
     target_code = selected_kpi['region_code']
-    df_hourly = get_hourly_pattern(target_code)
-    
-    if not df_hourly.empty:
-        fig_line = draw_line_chart(df_hourly, target_region)
-        st.plotly_chart(fig_line, use_container_width=True)
+    try:
+        df_hourly = get_hourly_pattern(target_code)
+    except DashboardDataError:
+        st.warning("시간대별 유동인구를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")
     else:
-        st.warning("해당 지역의 시간대별 데이터가 존재하지 않습니다.")
+        if df_hourly.empty:
+            st.warning("해당 지역의 시간대별 데이터가 존재하지 않습니다.")
+        else:
+            fig_line = draw_line_chart(df_hourly, target_region)
+            st.plotly_chart(fig_line, width="stretch")
 
 st.markdown("---")
 
